@@ -1,5 +1,10 @@
 # Change Log
 
+## [6.1.0]
+
+- Debug inline jq queries with jqtrace, follow dropped records and step into nested pipelines.
+- Try two examples from the one-time What’s New page or reopen it with **JQPG: What's New**.
+
 ## [5.0.7]
 
 ### Fixed

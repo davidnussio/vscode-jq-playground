@@ -11,6 +11,10 @@
 
 ---
 
+## What’s New in 6.1
+
+The visual debugger walkthrough opens once per VS Code profile on first activation of this release, including new installs. Reopen it from the Command Palette with **JQPG: What's New**. Try the sample filter or step into a nested map. For a keyboard-driven JSON explorer, try [lazyjq](https://github.com/davidnussio/lazyjq).
+
 ## Debug a query (preview)
 
 Open [debug.jqpg](examples/debug.jqpg) and click **Debug** above the query, or run **JQPG: Debug Query** with the cursor in its input block.

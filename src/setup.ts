@@ -19,6 +19,7 @@ import {
   createJqpgFromFilter,
   executeJqFromFilter,
 } from "./commands/playground";
+import { tryDebugger, whatsNew } from "./commands/whats-new";
 import { debugQuery } from "./debug/panel";
 import { LANGUAGES } from "./domain/constants";
 import { jqQueryLenses } from "./providers/code-lens";
@@ -36,8 +37,16 @@ import {
 } from "./services/jq-binary-service";
 
 const SetupCommands = Effect.gen(function* () {
+  yield* registerCommand("jqpg.tryDebugger", () => tryDebugger(), {
+    returnResult: true,
+  });
+  yield* registerCommand("jqpg.tryNested", () => tryDebugger(true), {
+    returnResult: true,
+  });
   const debug = yield* debugQuery;
   yield* registerCommand("jqpg.debugQuery", debug, { returnResult: true });
+  const showNews = yield* whatsNew;
+  yield* registerCommand("jqpg.whatsNew", showNews, { returnResult: true });
   yield* registerCommand("extension.openManual", openManual);
   yield* registerCommand("extension.openTutorial", openTutorial);
   yield* registerCommand("extension.openExamples", openExamples);

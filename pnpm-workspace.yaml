@@ -1,2 +1,7 @@
 allowBuilds:
   esbuild: true
+
+# Remove once the test and lint tools accept the patched major versions.
+overrides:
+  'glob@>=10 <14.0.6': ^14.0.9
+  'minimatch@>=7 <11.0.8': ^11.0.8

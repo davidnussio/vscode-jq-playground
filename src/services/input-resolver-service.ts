@@ -200,7 +200,7 @@ const shellCommandProcessor = (
 
 // --- Inline JSON processor ---
 
-const inlineJsonProcessor = (
+export const inlineJsonProcessor = (
   document: TextDocument,
   startLine: number,
   context: string

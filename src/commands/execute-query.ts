@@ -36,7 +36,7 @@ const currentWorkingDirectory = (): string => {
   return Option.getOrElse(cwdActiveFile, () => cwdFirstWorkspace);
 };
 
-const findPreviousJqQueryLine = (
+export const findPreviousJqQueryLine = (
   document: TextDocument,
   startLine: number
 ): Option.Option<number> => {

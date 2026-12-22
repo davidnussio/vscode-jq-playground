@@ -120,6 +120,12 @@
     },
     "commands": [
       {
+        "command": "jqpg.debugQuery",
+        "title": "Debug Query",
+        "category": "JQPG",
+        "enablement": "editorLangId == jqpg || editorLangId == jq"
+      },
+      {
         "command": "extension.openManual",
         "title": "Manual",
         "category": "JQPG"

@@ -11,6 +11,21 @@
 
 ---
 
+## Debug a query (preview)
+
+Open [debug.jqpg](examples/debug.jqpg) and click **Debug** above the query, or run **JQPG: Debug Query** with the cursor in its input block.
+
+```jq
+jq '.users[] | select(.active == "true") | .name'
+{"users":[{"name":"Ada","active":true},{"name":"Lin","active":false},{"name":"Max","active":true}]}
+```
+
+The debugger opens on the step where three records become zero. Inspect the input, then click **Replace with true and rerun** to edit the filter. The same step now shows Ada and Max passing and Lin marked **Dropped**. Click **"Max"** in **Final output** and press **←** twice to trace it to the third source record. Use **→** to follow it forward again. The record path lists each step and its output number. It stops at **Dropped**. For one-to-many steps, it follows the first output until you choose another. The inspector shows eight rows per page. For results beyond the first eight, select the last step and page through its records. Editing the document closes its trace.
+
+Debug uses [jqtrace](https://github.com/davidnussio/jqtrace/tree/440cec1da0e398e84515c140c5805eea66cf3646) with jaq in a local WASM worker. Regular runs still use jq. Results can differ, including numeric precision in the preview. Use small, trusted filters with one inline JSON value. Flags, redirects, external inputs and streams are unsupported. Limits include 1 MiB for filter plus input, 10,000 emissions, 1 MiB of final output and a five-second timeout. Intermediate values are sampled (20 per step, 512 KiB total). Links survive missing samples.
+
+To rebuild the bundled engine, check out the linked revision in jqtrace, run `cargo build --locked --release --target wasm32-unknown-unknown --lib` and copy `target/wasm32-unknown-unknown/release/jqtrace.wasm` and `LICENSE` to `resources/jqtrace/`.
+
 ## Features
 
 - **Notebook-style editing** — multiple jq filters in a single `.jqpg` file, each with its own data source

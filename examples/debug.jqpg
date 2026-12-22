@@ -1,0 +1,9 @@
+# Click Debug. Inspect the empty stage, then apply the boolean fix.
+jq '.users[] | select(.active == "true") | .name'
+{
+  "users": [
+    {"name": "Ada", "active": true},
+    {"name": "Lin", "active": false},
+    {"name": "Max", "active": true}
+  ]
+}

@@ -79,6 +79,11 @@ export const jqQueryLenses = (document: TextDocument): CodeLens[] =>
       const lenses = [
         makeCodeLens(match, index, "output"),
         makeCodeLens(match, index, "editor"),
+        new CodeLens(match.range, {
+          title: "$(debug-alt) Debug",
+          command: "jqpg.debugQuery",
+          arguments: [match.range.start.line],
+        }),
       ];
       if (isAiAvailable()) {
         lenses.push(makeExplainCodeLens(match));

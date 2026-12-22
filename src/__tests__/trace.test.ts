@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildScopes, rowsForStage } from "../debug/rows";
 import { position, trace } from "../debug/trace";
 
 describe("bundled jqtrace worker", () => {
@@ -43,8 +44,6 @@ describe("bundled jqtrace worker", () => {
   });
 });
 
-import { rowsForStage } from "../debug/rows";
-
 describe("record inspector", () => {
   it("shows dropped inputs between duplicate emissions and preserves JSON null", async () => {
     const report = await trace(
@@ -72,5 +71,56 @@ describe("record inspector", () => {
       { input: 1, output: null },
     ]);
     expect(rowsForStage(report.stages[2])).toEqual([]);
+  });
+});
+describe("nested debugger", () => {
+  it("keeps separate ordinals for repeated inputs, drops and duplicate results", async () => {
+    const report = await trace(
+      process.cwd(),
+      "map(map(select(. > 0) | . * 2))",
+      "[[0,2],[2,-1,3]]"
+    );
+    const [root, outer, inner] = buildScopes(report);
+    expect(root.output).toEqual([[[4], [4, 6]]]);
+    expect(root.children[0]).toBe(outer.id);
+    expect(inner.parent).toEqual({ id: outer.id, stage: 0, kind: "map" });
+    expect(inner.entries.map((e) => e.input)).toEqual([0, 0, 1, 1, 1]);
+    expect(inner.rows[0].map((r) => r.output)).toEqual([null, 0, 1, null, 2]);
+    expect(
+      inner.stages[1].links.map((l) => inner.events[l.sample ?? -1].value)
+    ).toEqual([4, 4, 6]);
+  });
+  it("points to the exact nested literal in the complete UTF-8 source", async () => {
+    const filter = '."🍏" | map(\n select(.active == "true") | .name\n)';
+    const input = '{"🍏":[{"active":true,"name":"Ada"}]}';
+    const [root, inner] = buildScopes(
+      await trace(process.cwd(), filter, input)
+    );
+    expect(root.firstIssue).toBe(1);
+    expect(inner.firstIssue).toBe(0);
+    const fix = inner.diagnostics[0].suggestion;
+    if (!fix) {
+      throw new Error("Missing nested edit");
+    }
+    const bytes = Buffer.from(filter);
+    expect(bytes.subarray(fix.start, fix.end).toString()).toBe('"true"');
+    const corrected =
+      bytes.subarray(0, fix.start).toString() +
+      fix.replacement +
+      bytes.subarray(fix.end).toString();
+    expect((await trace(process.cwd(), corrected, input)).output).toEqual([
+      ["Ada"],
+    ]);
+  });
+  it("preserves JSON null and distinguishes omitted entries", async () => {
+    const input = JSON.stringify(new Array(21).fill(null));
+    const [, array, group] = buildScopes(
+      await trace(process.cwd(), "[.[] | (. | .)]", input)
+    );
+    expect(array.parent?.kind).toBe("array");
+    expect(group.parent?.kind).toBe("group");
+    expect(group.samples[0]).toBeNull();
+    expect(group.entries[0].sample).toBe(0);
+    expect(group.entries[20].sample).toBeNull();
   });
 });

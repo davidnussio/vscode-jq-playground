@@ -8,12 +8,14 @@ suite("jqtrace", () => {
       language: "jqpg",
       content: [
         "jq .", "null",
-        `jq '."🍏"[] | select(.active == "true") | .name'`,
+        `jq '."🍏" | map(`,
+        `  select(.active == "true") | .name`,
+        `)'`,
         '{"🍏":[{"name":"Ada","active":true}]}',
       ].join("\r\n"),
     });
     const editor = await vscode.window.showTextDocument(document);
-    editor.selection = new vscode.Selection(3, 0, 3, 0);
+    editor.selection = new vscode.Selection(5, 0, 5, 0);
     const warnings = () => vscode.languages.getDiagnostics(document.uri).filter(d => d.source === "jqtrace");
     try {
       await vscode.commands.executeCommand("jqpg.debugQuery");

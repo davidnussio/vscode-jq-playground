@@ -13,6 +13,13 @@ export interface Report {
     suggestion?: (Span & { replacement: string }) | null;
   }[];
   events: { value: unknown }[];
+  nested?: {
+    stage: number;
+    kind: "map" | "array" | "group";
+    entries: { input: number; sample: number | null }[];
+    samples: unknown[];
+    trace: Report;
+  }[];
   output: unknown[];
   stages: (Span & {
     expression: string;

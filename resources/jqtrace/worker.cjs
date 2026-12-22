@@ -12,7 +12,7 @@ const options = {
 };
 // The host validates the JSON. Preserve the original number literals on input.
 const request = Buffer.from(
-  `{"filter":${JSON.stringify(filter)},"input":${input},"options":${JSON.stringify(options)}}`
+  `{"nested":true,"filter":${JSON.stringify(filter)},"input":${input},"options":${JSON.stringify(options)}}`
 );
 const wasm = new WebAssembly.Module(
   readFileSync(join(__dirname, "jqtrace.wasm"))

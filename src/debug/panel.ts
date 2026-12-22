@@ -6,7 +6,7 @@ import { findPreviousJqQueryLine } from "../commands/execute-query";
 import { JQ_PREFIX_REGEX } from "../domain/constants";
 import { inlineJsonProcessor } from "../services/input-resolver-service";
 import { QueryParserService } from "../services/query-parser-service";
-import { rowsForStage } from "./rows";
+import { buildScopes } from "./rows";
 import { position, type Report, type Span, trace } from "./trace";
 
 function source(
@@ -45,17 +45,42 @@ function html(view: vscode.Webview, root: vscode.Uri) {
   return `<!doctype html><html lang="en"><head><meta charset="UTF-8">
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${view.cspSource}; script-src 'nonce-${nonce}'">
  <link rel="stylesheet" href="${style}"></head><body>
- <header>JQTRACE · jaq / WASM <span id="total"></span></header>
- <nav aria-label="Pipeline navigation"><h2>Pipeline</h2><button id="prev">← Back</button>
- <span id="step" aria-live="polite"></span><button id="next">Next →</button></nav>
- <div id="stages"></div><aside id="warning"></aside>
- <section><h2>Final output</h2><small id="hint"></small></section><div id="results"></div>
- <div id="trail" hidden><small>Record path · Step and output</small><div id="path"></div></div>
- <section><h2 id="summary"></h2><button id="parent">Trace input ↑</button></section>
- <div id="records"></div>
- <div id="pages"><button id="earlier">Previous records</button><small id="page"></small><button id="later">More records</button></div>
- <div id="details"><div><small id="origin"></small><pre id="input"></pre></div>
- <div><small id="target"></small><pre id="output"></pre></div></div>
+ <section>
+  <div class="bar"><h2><b>ƒ</b> jq filter</h2></div>
+  <pre id="filter"></pre>
+ </section>
+ <section>
+  <div class="bar"><h2><b>{ }</b> JSON input</h2>
+  <button id="toggle" aria-expanded="false" aria-controls="json">Show JSON</button></div>
+  <pre id="json" hidden></pre>
+ </section>
+ <section>
+  <nav class="bar" aria-label="Pipeline navigation"><h2><b>⑂</b> Pipeline</h2>
+   <span id="step" aria-live="polite"></span>
+   <button id="prev" aria-label="Previous stage" title="Previous stage (←)">←</button>
+   <button id="next" aria-label="Next stage" title="Next stage (→)">→</button>
+  </nav>
+  <div id="scope" hidden><button id="out" title="Step out (Esc)">← Step out</button><span id="crumbs"></span><span id="owner"></span></div>
+  <div id="stages"></div>
+  <div id="enter" hidden><button id="into"></button><span id="innerCounts"></span><span class="warn" id="issue"></span></div>
+ </section>
+ <div id="warning" aria-live="polite"></div>
+ <section>
+  <div class="bar"><h2><b>≡</b> Records</h2><span id="summary"></span></div>
+  <div id="hint">Select a row or result to trace a record.</div>
+  <div id="trail" hidden><div id="path" aria-label="Record path"></div>
+   <button id="parent">Trace input ↑</button><button id="clear">Clear path</button></div>
+  <div id="details" hidden><div><small id="origin"></small><pre id="input"></pre></div>
+   <div><small id="target"></small><pre id="output"></pre></div></div>
+  <div class="row labels"><span>#</span><span>Input</span><span>Output</span></div>
+  <div id="records"></div>
+  <div id="pages"><button id="earlier">Previous records</button><small id="page"></small><button id="later">More records</button></div>
+ </section>
+ <section>
+  <div class="bar"><h2><b>↳</b> <span id="outputTitle">Final output</span></h2><span id="total"></span></div>
+  <div id="results"></div>
+ </section>
+ <footer>jqtrace · jaq / WebAssembly</footer>
  <script nonce="${nonce}" src="${script}"></script></body></html>`;
 }
 
@@ -66,7 +91,7 @@ function show(
   query: ReturnType<typeof source>,
   input: string,
   report: Report,
-  initialStage?: number
+  resume?: { scope: number; stage: number }
 ) {
   const { document } = editor;
   const version = document.version;
@@ -83,19 +108,22 @@ function show(
     border: "1px solid",
     borderColor: new vscode.ThemeColor("focusBorder"),
   });
+  const scopes = buildScopes(report);
   const warnings = vscode.languages.createDiagnosticCollection("jqtrace");
   warnings.set(
     document.uri,
-    report.diagnostics.map((d) => {
-      const warning = new vscode.Diagnostic(
-        query.range(report.stages[d.stage]),
-        d.message,
-        vscode.DiagnosticSeverity.Warning
-      );
-      warning.code = d.code;
-      warning.source = "jqtrace";
-      return warning;
-    })
+    scopes.flatMap((scope) =>
+      scope.diagnostics.map((d) => {
+        const warning = new vscode.Diagnostic(
+          query.range(scope.stages[d.stage]),
+          d.message,
+          vscode.DiagnosticSeverity.Warning
+        );
+        warning.code = d.code;
+        warning.source = "jqtrace";
+        return warning;
+      })
+    )
   );
   const changed = vscode.workspace.onDidChangeTextDocument((event) => {
     if (event.document === document && document.version !== version) {
@@ -119,19 +147,26 @@ function show(
     }
     if (message?.action === "ready") {
       await panel.webview.postMessage({
-        report,
+        scopes,
+        filter: query.filter,
         input,
-        rows: report.stages.map(rowsForStage),
-        initialStage,
+        resume,
       });
       return;
     }
+    const scope = scopes[message?.scope];
     const index = message?.stage;
-    if (!(Number.isInteger(index) && report.stages[index])) {
+    if (
+      !(
+        Number.isInteger(message?.scope) &&
+        Number.isInteger(index) &&
+        scope?.stages[index]
+      )
+    ) {
       return;
     }
     if (message.action === "select") {
-      const range = query.range(report.stages[index]);
+      const range = query.range(scope.stages[index]);
       editor.setDecorations(highlight, [range]);
       editor.revealRange(
         range,
@@ -139,7 +174,7 @@ function show(
       );
     }
     if (message.action === "fix") {
-      const fix = report.diagnostics.find((d) => d.stage === index)?.suggestion;
+      const fix = scope.diagnostics.find((d) => d.stage === index)?.suggestion;
       if (!fix) {
         return;
       }
@@ -153,7 +188,10 @@ function show(
         return;
       }
       await vscode.window.showTextDocument(document, editor.viewColumn);
-      await vscode.commands.executeCommand("jqpg.debugQuery", line, index);
+      await vscode.commands.executeCommand("jqpg.debugQuery", line, {
+        scope: scope.id,
+        stage: index,
+      });
     }
   });
   panel.webview.html = html(panel.webview, root);
@@ -200,7 +238,7 @@ export const debugQuery = Effect.gen(function* () {
   let current: vscode.WebviewPanel | undefined;
   let generation = 0;
   context.subscriptions.push(new vscode.Disposable(() => current?.dispose()));
-  return (requested?: number, initialStage?: number) =>
+  return (requested?: number, resume?: { scope: number; stage: number }) =>
     Effect.promise(async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) {
@@ -229,15 +267,7 @@ export const debugQuery = Effect.gen(function* () {
           return;
         }
         current?.dispose();
-        current = show(
-          root,
-          editor,
-          queryLine,
-          query,
-          input,
-          report,
-          initialStage
-        );
+        current = show(root, editor, queryLine, query, input, report, resume);
       } catch (error) {
         if (run === generation) {
           vscode.window.showErrorMessage(

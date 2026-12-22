@@ -1,0 +1,31 @@
+# Step into map to see B202 drop out, then follow Pen through the four steps.
+jq '.orders | map(
+  select(.status == "paid")
+  | .items[]
+  | select(.qty > 0)
+  | {sku, total: (.price * .qty)}
+)'
+{
+  "orders": [
+    {"id":"A101","status":"paid","items":[
+      {"sku":"Mouse","price":24,"qty":2},
+      {"sku":"Cable","price":8,"qty":1},
+      {"sku":"Stand","price":30,"qty":2}
+    ]},
+    {"id":"B202","status":"cancelled","items":[
+      {"sku":"Dock","price":90,"qty":1}
+    ]},
+    {"id":"C303","status":"paid","items":[
+      {"sku":"Pen","price":8,"qty":6},
+      {"sku":"Case","price":12,"qty":0}
+    ]}
+  ]
+}
+
+# Step into map and apply the fix. Step out to see the resulting array.
+jq '.users | map(select(.active == "true") | .name)'
+{"users":[{"name":"Ada","active":true},{"name":"Lin","active":false},{"name":"Max","active":true}]}
+
+# Enter both levels. Duplicate outputs have distinct paths.
+jq 'map(map(select(. > 0) | . * 2))'
+[[0, 2], [2, -1, 3]]

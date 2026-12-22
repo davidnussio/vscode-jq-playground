@@ -2,18 +2,106 @@ const host = window.acquireVsCodeApi();
 const el = (id) => document.getElementById(id);
 const pageSize = 8;
 let report;
+let scopes;
+const saved = new Map();
+function activateScope(id, preferred, selection = []) {
+  report = scopes[id];
+  rows = report.rows;
+  path = selection;
+  el("scope").hidden = !report.parent;
+  el("outputTitle").textContent = report.parent
+    ? "Inner emissions"
+    : "Final output";
+  const parts = [];
+  for (let parent = report.parent; parent; parent = scopes[parent.id].parent) {
+    parts.unshift(`${parent.kind} · step ${parent.stage + 1}`);
+  }
+  el("crumbs").textContent = parts.join(" / ");
+  el("stages").classList.toggle(
+    "compact",
+    report.stages.length > 3 ||
+      report.stages.some((item) => item.expression.length > 34)
+  );
+  el("stages").replaceChildren(...report.stages.map(stepButton));
+  results();
+  const fallback =
+    report.firstIssue ??
+    report.stages.findIndex((_, i) => report.children[i] !== undefined);
+  navigate(
+    Number.isInteger(preferred) && report.stages[preferred]
+      ? preferred
+      : Math.max(0, fallback)
+  );
+}
+function updateScope() {
+  const child = scopes[report.children[stage]];
+  el("enter").hidden = !child;
+  if (child) {
+    el("into").textContent = `Step into ${child.parent.kind} ↓`;
+    el("innerCounts").textContent =
+      `${child.entries.length} in → ${child.stages.at(-1).outputs} out`;
+    el("issue").textContent =
+      child.diagnostics[0]?.code ??
+      (child.firstIssue === undefined ? "" : "Nested issue");
+  }
+  const input = rows[0][path[0]]?.input;
+  const entry = report.entries[input];
+  el("owner").textContent = entry ? `Parent input #${entry.input + 1}` : "";
+}
+el("into").onclick = () => {
+  saved.set(report.id, path);
+  activateScope(report.children[stage]);
+};
+function stepOut() {
+  const parent = report?.parent;
+  if (parent) {
+    activateScope(parent.id, parent.stage, saved.get(parent.id));
+  }
+}
+el("out").onclick = stepOut;
+
 let rows;
 let original;
+let filter;
+const decoder = new TextDecoder();
+function fragment(start, end) {
+  return decoder.decode(filter.subarray(start, end));
+}
+function highlight({ start, end }) {
+  const active = node("mark", fragment(start, end));
+  const area = el("filter");
+  area.replaceChildren(fragment(0, start), active, fragment(end));
+  area.scrollTop = active.offsetTop - 16;
+}
+el("toggle").onclick = () => {
+  const area = el("json");
+  area.hidden = !area.hidden;
+  if (!(area.hidden || area.textContent)) {
+    area.textContent = original;
+  }
+  el("toggle").textContent = area.hidden ? "Show JSON" : "Collapse";
+  el("toggle").setAttribute("aria-expanded", String(!area.hidden));
+};
+el("clear").onclick = () => {
+  path = [];
+  navigate(stage);
+};
 let stage;
 let selected;
 let path = [];
 
 function valueAt(id, index, compact = false) {
+  if (id < 0 && report.parent) {
+    const entry = report.entries[index];
+    return entry.sample === null
+      ? "Sample not retained"
+      : JSON.stringify(report.samples[entry.sample], null, compact ? 0 : 2);
+  }
   if (id < 0) {
     return compact ? "Original JSON" : original;
   }
   const sample = report.stages[id].links[index].sample;
-  if (id === report.stages.length - 1) {
+  if (!report.parent && id === report.stages.length - 1) {
     return JSON.stringify(report.output[index], null, compact ? 0 : 2);
   }
   if (sample === null) {
@@ -28,20 +116,19 @@ function node(tag, text) {
 }
 function recordButton(row, index) {
   const button = document.createElement("button");
-  button.className = "record";
-  button.setAttribute("aria-current", String(index === selected));
+  button.className = "row";
+  button.setAttribute("aria-current", String(index === path[stage]));
   const dropped = row.output === null;
-  const first = stage === 0 && !dropped;
-  const preview = first
-    ? valueAt(stage, row.output, true)
-    : valueAt(stage - 1, row.input, true);
-  const label = dropped ? "Dropped" : `→ Output ${row.output + 1}`;
-  const state = node("span", label);
-  state.className = dropped ? "warn" : "pass";
+  const preview = valueAt(stage - 1, row.input, true);
+  const result = node(
+    "span",
+    dropped ? "× Dropped" : valueAt(stage, row.output, true).slice(0, 250)
+  );
+  result.className = dropped ? "warn" : "pass";
   button.append(
-    node("small", `#${(first ? row.output : row.input) + 1}`),
-    node("code", preview.slice(0, 250)),
-    state
+    node("span", row.input + 1),
+    node("span", preview.slice(0, 250)),
+    result
   );
   button.onclick = () => choose(index);
   return button;
@@ -60,15 +147,18 @@ function renderPage() {
 }
 function inspect() {
   const row = rows[stage][selected];
-  el("details").hidden = !row;
+  el("details").hidden = !(row && path.length);
   el("parent").hidden = !(stage && row);
   if (!row) {
     el("records").textContent = "No input reached this step.";
     return;
   }
+  const first = report.parent
+    ? `Inner input #${row.input + 1}`
+    : "Original input";
   el("origin").textContent = stage
     ? `Input ${row.input + 1} · From step ${stage}`
-    : "Original input";
+    : first;
   el("input").textContent = valueAt(stage - 1, row.input);
   el("target").textContent =
     row.output === null ? "No output" : `Output ${row.output + 1}`;
@@ -94,9 +184,11 @@ function follow(index) {
   }
 }
 function renderPath() {
+  updateScope();
   const area = el("path");
   area.replaceChildren();
   el("trail").hidden = !path.length;
+  el("hint").hidden = Boolean(path.length);
   el("next").disabled = stage === (path.length || rows.length) - 1;
   const last = rows.length - 1;
   const final = rows[last][path[last]]?.output;
@@ -137,6 +229,7 @@ function navigate(id, preferred = path[id]) {
     path = [];
   }
   stage = id;
+  highlight(report.stages[id]);
   selected = rows[id][preferred] ? preferred : 0;
   renderPath();
   const { inputs, outputs } = report.stages[id];
@@ -152,46 +245,59 @@ function navigate(id, preferred = path[id]) {
   renderPage();
   inspect();
   warning();
-  host.postMessage({ action: "select", stage });
+  host.postMessage({ action: "select", scope: report.id, stage });
 }
 function warning() {
   const area = el("warning");
   area.replaceChildren();
   for (const d of report.diagnostics.filter((item) => item.stage === stage)) {
-    const p = document.createElement("p");
-    p.textContent = `${d.code} · ${d.message}`;
-    area.append(p);
+    const box = document.createElement("aside");
+    const text = document.createElement("div");
+    text.append(node("strong", d.code), node("div", d.message));
+    box.append(text);
     if (d.suggestion) {
-      const fix = document.createElement("button");
-      fix.textContent = `Replace with ${d.suggestion.replacement} and rerun`;
-      fix.onclick = () => host.postMessage({ action: "fix", stage });
-      area.append(fix);
+      const { start, end, replacement } = d.suggestion;
+      const change = `${fragment(start, end)} → ${replacement}`;
+      text.append(node("div", change));
+      const fix = node("button", "Apply fix ↗");
+      fix.title = `${change} and rerun`;
+      fix.onclick = () =>
+        host.postMessage({ action: "fix", scope: report.id, stage });
+      box.append(fix);
     }
+    area.append(box);
   }
 }
 function stepButton(item, id) {
   const button = document.createElement("button");
   button.className = "stage";
-  const code = document.createElement("code");
-  code.textContent = `${id + 1}  ${item.expression}`;
-  const counts = document.createElement("span");
-  counts.textContent = `${item.inputs} → ${item.outputs}`;
-  if (item.inputs && !item.outputs) {
+  const counts = node("span", `${item.inputs} in → ${item.outputs} out`);
+  if (rows[id].some((row) => row.output === null)) {
     counts.className = "warn";
   }
-  button.append(code, counts);
+  button.append(
+    node("small", `Step ${String(id + 1).padStart(2, "0")}`),
+    node(
+      "code",
+      item.expression + (report.children[id] === undefined ? "" : " ↘")
+    ),
+    counts
+  );
   button.onclick = () => navigate(id);
   return button;
 }
 function results() {
   const last = rows.length - 1;
-  const count = report.output.length;
+  const count = report.stages[last].outputs;
   el("total").textContent = `${count} result${count === 1 ? "" : "s"}`;
-  el("hint").textContent = count ? "Select a value to trace its input" : "";
+
   el("results").textContent = count ? "" : "∅ Empty stream";
-  for (const [i, value] of report.output.slice(0, 8).entries()) {
+  for (let i = 0; i < Math.min(count, 8); i++) {
     const button = document.createElement("button");
-    button.append(node("code", JSON.stringify(value).slice(0, 120)));
+    button.append(
+      node("small", `#${i + 1}`),
+      node("code", valueAt(last, i, true).slice(0, 120))
+    );
     button.title = `Trace output ${i + 1}`;
     button.onclick = () => {
       const index = rows[last].findIndex((row) => row.output === i);
@@ -223,6 +329,10 @@ window.addEventListener("keydown", (event) => {
   if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) {
     return;
   }
+  if (event.key === "Escape") {
+    stepOut();
+    return;
+  }
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     event.preventDefault();
     if (event.key === "ArrowRight" && el("next").disabled) {
@@ -232,15 +342,14 @@ window.addEventListener("keydown", (event) => {
   }
 });
 window.addEventListener("message", ({ data }) => {
-  report = data.report;
+  scopes = data.scopes;
   original = data.input;
-  rows = data.rows;
-  el("stages").replaceChildren(...report.stages.map(stepButton));
-  results();
-  const initial =
-    Number.isInteger(data.initialStage) && report.stages[data.initialStage]
-      ? data.initialStage
-      : (report.diagnostics[0]?.stage ?? 0);
-  navigate(initial);
+  filter = new TextEncoder().encode(data.filter);
+  saved.clear();
+  const resume = data.resume;
+  activateScope(
+    Number.isInteger(resume?.scope) && scopes[resume.scope] ? resume.scope : 0,
+    resume?.stage
+  );
 });
 host.postMessage({ action: "ready" });

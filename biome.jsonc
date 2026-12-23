@@ -2,18 +2,48 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "extends": ["ultracite/biome/core", "ultracite/biome/vitest"],
   "files": {
-    "includes": ["!src/test", "!repos"]
+    "includes": [
+      "!src/test",
+      "!repos",
+      "!**/*.md",
+      "!**/*.yml",
+      "!**/*.yaml",
+      "!**/*.html",
+      "!**/*.svg"
+    ]
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "useSortedPackageJson": "off"
+      }
+    }
   },
   "linter": {
     "rules": {
+      "correctness": {
+        // "vscode" is provided by the editor at runtime
+        "noUndeclaredDependencies": "off"
+      },
       "suspicious": {
+        // The webviews only run in the Chromium bundled with VS Code
+        "useBaseline": "off",
+        "noDuplicateSelectors": "off",
+        "noLoopFunc": "off",
+        "noShadow": "off",
         "noShadowRestrictedNames": "off"
       },
       "style": {
-        "useConsistentArrayType": "off"
-      },
-      "nursery": {
-        "noShadow": "off"
+        "noDescendingSpecificity": "off",
+        "noExcessiveClassesPerFile": "off",
+        "noIncrementDecrement": "off",
+        "useConsistentArrayType": "off",
+        "useConsistentTestIt": "off",
+        "useDestructuring": "off",
+        "useDomQuerySelector": "off",
+        "useErrorCause": "off",
+        "useNamedCaptureGroup": "off",
+        "useUnicodeRegex": "off"
       },
       "performance": {
         "noNamespaceImport": "off"

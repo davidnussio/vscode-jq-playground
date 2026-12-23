@@ -3,7 +3,8 @@ import { pipe } from "effect";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Position, Range, type TextDocument, window, workspace } from "vscode";
+import type { TextDocument } from "vscode";
+import { Position, Range, window, workspace } from "vscode";
 import {
   activeTextEditor,
   getConfigurationValue,

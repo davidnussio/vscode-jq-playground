@@ -1,8 +1,8 @@
 import { basename } from "node:path";
+import type { CompletionItemProvider } from "vscode";
 import {
   CompletionItem,
   CompletionItemKind,
-  type CompletionItemProvider,
   CompletionList,
   MarkdownString,
   workspace,

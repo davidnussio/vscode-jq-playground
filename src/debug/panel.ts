@@ -8,8 +8,10 @@ import { inlineJsonProcessor } from "../services/input-resolver-service";
 import { JqExecutionService } from "../services/jq-execution-service";
 import { QueryParserService } from "../services/query-parser-service";
 import { buildScopes } from "./rows";
-import { position, type Report, type Span, trace } from "./trace";
-import { connect, type Runner } from "./workbench";
+import type { Report, Span } from "./trace";
+import { position, trace } from "./trace";
+import type { Runner } from "./workbench";
+import { connect } from "./workbench";
 
 function source(
   document: vscode.TextDocument,

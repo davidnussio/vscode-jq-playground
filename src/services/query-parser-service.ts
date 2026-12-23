@@ -4,13 +4,12 @@ import * as Layer from "effect/Layer";
 import type { TextDocument } from "vscode";
 import { JQ_PREFIX_REGEX, JQ_QUERY_REGEX } from "../domain/constants";
 import { JqParseError } from "../domain/errors";
+import type { OutputTarget, ParsedQuery } from "../domain/models";
 import {
   ConsoleOutput,
   EditorOutput,
   FileAppendOutput,
   FileOutput,
-  type OutputTarget,
-  type ParsedQuery,
 } from "../domain/models";
 import { parseJqCommandArgs } from "../lib/command-line";
 

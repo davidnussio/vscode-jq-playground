@@ -2,7 +2,8 @@ import { Effect } from "effect";
 import * as vscode from "vscode";
 import { VsCodeContext } from "../adapters/vscode-adapter";
 import { html } from "../debug/panel";
-import { connect, type Runner } from "../debug/workbench";
+import type { Runner } from "../debug/workbench";
+import { connect } from "../debug/workbench";
 import { JqExecutionService } from "../services/jq-execution-service";
 
 function mount(

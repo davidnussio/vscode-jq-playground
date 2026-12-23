@@ -1,4 +1,5 @@
-import { type CommonSpawnOptions, spawn } from "node:child_process";
+import type { CommonSpawnOptions } from "node:child_process";
+import { spawn } from "node:child_process";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

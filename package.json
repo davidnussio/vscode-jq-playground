@@ -258,7 +258,7 @@
     "fix": "ultracite fix"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.4.16",
+    "@biomejs/biome": "2.6.11",
     "@effect/language-service": "^0.87.5",
     "@types/mocha": "^10.0.10",
     "@types/node": "^26.6.12",
@@ -268,7 +268,7 @@
     "esbuild": "^0.28.2",
     "husky": "^9.1.7",
     "typescript": "^7.1.2",
-    "ultracite": "7.4.3",
+    "ultracite": "8.4.1",
     "vitest": "^5.1.2",
     "yaml": "^2.9.1"
   },

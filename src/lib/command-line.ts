@@ -96,9 +96,8 @@ const extractOptionsAndFilter = (xs: OptionsPair): OptionsPair => {
   return acc;
 };
 
-const pairToCommandArgs = (pair: OptionsPair): string[] => {
-  return pair.options.concat(pair.remaining.join(" "));
-};
+const pairToCommandArgs = (pair: OptionsPair): string[] =>
+  pair.options.concat(pair.remaining.join(" "));
 
 const parseCommandArgs = (str: string): string[] => {
   const matchArr = str.match(

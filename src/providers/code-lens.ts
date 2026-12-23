@@ -1,5 +1,6 @@
 import { Array, pipe } from "effect";
-import { CodeLens, Range, type TextDocument } from "vscode";
+import type { TextDocument } from "vscode";
+import { CodeLens, Range } from "vscode";
 import { isAiAvailable } from "../ai/ai-service";
 import { JQ_PREFIX_REGEX, JQ_QUERY_REGEX } from "../domain/constants";
 

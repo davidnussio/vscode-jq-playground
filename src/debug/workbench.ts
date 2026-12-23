@@ -35,7 +35,6 @@ export function connect(
       files.set(id, uri);
     }
     await post({ type: "file", id, ...data });
-    return;
   }
   async function execute(message: {
     filter: string;

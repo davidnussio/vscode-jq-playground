@@ -2,7 +2,7 @@
   "name": "vscode-jq-playground",
   "displayName": "jq Playground — JSON Filter Notebook",
   "description": "Interactive jq notebook for VS Code — run filters with live results, autocomplete, AI-powered explain & fix, and multi-source data inputs",
-  "version": "6.2.0",
+  "version": "6.2.1",
   "publisher": "davidnussio",
   "license": "SEE LICENSE IN LICENSE",
   "author": {

@@ -1,5 +1,9 @@
 # Change Log
 
+## [6.2.1]
+
+- Show messages from jq's `debug` again, in the **jqpg debug** output channel. They had been missing since 5.0.
+
 ## [6.2.0]
 
 - Write filters, run jq and trace pipelines in the same sidebar or editor panel.

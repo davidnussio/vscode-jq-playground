@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildScopes, rowsForStage } from "../debug/rows";
-import { position, trace } from "../debug/trace";
+import { position, trace, traceInput } from "../debug/trace";
 
 describe("bundled jqtrace worker", () => {
   it("maps byte spans across Unicode and line breaks", () => {
@@ -122,5 +122,26 @@ describe("nested debugger", () => {
     expect(group.samples[0]).toBeNull();
     expect(group.entries[0].sample).toBe(0);
     expect(group.entries[20].sample).toBeNull();
+  });
+});
+
+describe("trace input", () => {
+  it("keeps JSON Lines order, duplicate records, null and precise numbers", () => {
+    expect(traceInput("1\r\n1\n\nnull\n9007199254740993", true)).toBe(
+      "[1,1,null,9007199254740993]"
+    );
+    expect(traceInput("null", false)).toBe("null");
+  });
+  it("identifies invalid source lines before tracing", () => {
+    expect(() => traceInput("1\n\n{", true)).toThrow("line 3");
+  });
+  it("traces nested maps over JSON Lines", async () => {
+    const report = await trace(
+      process.cwd(),
+      "map(select(.ok) | .id)",
+      traceInput('{"ok":true,"id":3}\n{"ok":false}', true)
+    );
+    expect(report.output).toEqual([[3]]);
+    expect(report.nested?.[0].entries).toHaveLength(2);
   });
 });

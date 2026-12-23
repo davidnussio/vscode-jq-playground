@@ -11,9 +11,11 @@
 
 ---
 
-## What’s New in 6.1
+## What’s New in 6.2
 
-The visual debugger walkthrough opens once per VS Code profile on first activation of this release, including new installs. Reopen it from the Command Palette with **JQPG: What's New**. Try the sample filter or step into a nested map. For a keyboard-driven JSON explorer, try [lazyjq](https://github.com/davidnussio/lazyjq).
+Write filters, run jq and trace your data in the [same panel](#filter-and-trace-panel). Right-click a JSON file in Explorer and choose **Open in jq Playground**.
+
+The walkthrough opens once per VS Code profile on first activation of this release, including new installs. Reopen it from the Command Palette with **JQPG: What's New**. Try the sample filter or step into a nested map. For a keyboard-driven JSON explorer, try [lazyjq](https://github.com/davidnussio/lazyjq).
 
 ## Debug a query (preview)
 
@@ -129,16 +131,14 @@ $ curl -s 'https://api.github.com/repos/stedolan/jq/commits?per_page=5'
 
 ---
 
-## Filter panel
+## Filter and trace panel
 
-Run **JQPG: Open Playground Panel** from the Command Palette to open a dedicated webview where you can experiment with jq filters without leaving the editor.
+Use the **jq** icon in the Activity Bar, run **JQPG: Open in jq Playground**, or right-click a JSON file in Explorer and choose **Open in jq Playground**.
 
-![Filter panel](https://raw.githubusercontent.com/davidnussio/vscode-jq-playground/master/images/filter-panel.png)
-
-- **Pick files** — click 📂 Pick File to select a JSON/JSONL file from open editors or the workspace. Up to 4 files can be loaded at once as selectable chips.
-- **Write and run** — type your filter in the text area and press ▶ Run or `Cmd+Enter` / `Ctrl+Enter`. The output appears instantly below.
-- **Switch inputs** — click any file chip to change the active data source. The panel remembers your selection and filter text across sessions.
-- **Error feedback** — execution errors are displayed inline in the output area so you can iterate quickly.
+- Paste JSON or choose **Open file…** to browse disk, workspace files and open editors, including unsaved JSON buffers. Switch between inline input and up to four file snapshots. **Reload** reads the latest editor or file contents. Edits in the panel never write to disk.
+- **Trace** (Cmd/Ctrl+Enter) replays the filter with jqtrace. Click the highlighted filter or **Edit** to select the active step for editing. Press Esc before typing to return to replay. Editing a trace opened from a notebook detaches a draft. **Apply fix** in the linked view still updates the notebook.
+- **Run jq** uses the configured jq binary. For JSON Lines, tracing collects the lines into an array, while jq reads a stream. File snapshots are limited to 16 MiB and traces to 1 MiB including the filter.
+- Drafts stay in memory while the panel is open. Copy edits you want to keep before closing it.
 
 ---
 
@@ -202,7 +202,7 @@ All commands are available via the Command Palette under the `JQPG` prefix:
 | JQPG: Download jq binary | Download jq if not installed |
 | JQPG: Explain filter with AI | Explain the current jq filter step by step |
 | JQPG: Generate filter with AI | Generate a jq filter from a natural language description |
-| JQPG: Open Playground Panel | Open the interactive filter panel in a webview tab |
+| JQPG: Open in jq Playground | Open the interactive filter panel in a webview tab |
 
 ---
 

@@ -379,3 +379,107 @@ footer {
 #owner {
   margin-left: auto;
 }
+#work,
+#replay {
+  display: grid;
+  gap: 12px;
+}
+#work .bar,
+#sources,
+#suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+#work h2 {
+  white-space: nowrap;
+}
+#work textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  max-height: 60vh;
+  padding: 12px 16px;
+  font: var(--mono);
+  color: inherit;
+  resize: vertical;
+  background: #11151c;
+  border: 0;
+  border-top: 1px solid var(--edge);
+}
+#work textarea:focus-visible {
+  outline: 1px solid var(--mint);
+  outline-offset: -1px;
+}
+#filter {
+  cursor: text;
+}
+#trace,
+#sources button[aria-pressed="true"] {
+  color: var(--mint);
+  background: #164238;
+  border-color: var(--mint);
+}
+#sources,
+#suggest,
+#sourceInfo:not(:empty) {
+  padding: 0 14px 10px;
+}
+#work #sources > div {
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+}
+#sources button {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#sources button + button {
+  flex: none;
+}
+#status:empty {
+  display: none;
+}
+#sourceInfo,
+#status {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#status.warn {
+  color: var(--gold);
+}
+#suggest {
+  padding-top: 8px;
+}
+#work label {
+  display: flex;
+  align-items: center;
+}
+#work [inert],
+#work[inert] {
+  opacity: 0.75;
+}
+@media (max-width: 480px) {
+  body {
+    padding: 8px;
+  }
+  .bar {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 7px 9px;
+  }
+  #work button {
+    padding: 5px 7px;
+  }
+  #work textarea {
+    padding: 9px;
+  }
+  .row {
+    overflow-wrap: anywhere;
+  }
+}

@@ -42,7 +42,7 @@ export function trace(
       JSON.parse(input);
     } catch {
       throw new Error(
-        "Place one JSON value directly below the query to debug it. External sources and JSON streams are unsupported."
+        "Expected one JSON value. For newline-delimited records, enable JSON Lines in the playground."
       );
     }
 
@@ -85,4 +85,24 @@ export function position(
     line: line + parts.length - 1,
     character: (parts.length === 1 ? column : 0) + (parts.at(-1)?.length ?? 0),
   };
+}
+
+// Wrap the original lines rather than serializing parsed numbers again.
+export function traceInput(input: string, lines: boolean) {
+  if (!lines) {
+    return input;
+  }
+  const records: string[] = [];
+  for (const [index, line] of input.split("\n").entries()) {
+    if (!line.trim()) {
+      continue;
+    }
+    try {
+      JSON.parse(line);
+    } catch {
+      throw new Error(`Invalid JSON on line ${index + 1}.`);
+    }
+    records.push(line.trim());
+  }
+  return `[${records.join(",")}]`;
 }

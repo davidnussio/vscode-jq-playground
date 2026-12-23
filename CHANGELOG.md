@@ -1,5 +1,12 @@
 # Change Log
 
+## [6.2.0]
+
+- Write filters, run jq and trace pipelines in the same sidebar or editor panel.
+- Open JSON from Explorer, switch between up to four file snapshots and reload unsaved editor changes.
+- Trace JSON Lines as an array or run jq on the original stream.
+- Edit a highlighted stage in a draft without modifying the source notebook. Press Esc before typing to return to replay.
+
 ## [6.1.0]
 
 - Debug inline jq queries with jqtrace, follow dropped records and step into nested pipelines.

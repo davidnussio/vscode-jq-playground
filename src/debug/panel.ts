@@ -5,9 +5,11 @@ import { VsCodeContext } from "../adapters/vscode-adapter";
 import { findPreviousJqQueryLine } from "../commands/execute-query";
 import { JQ_PREFIX_REGEX } from "../domain/constants";
 import { inlineJsonProcessor } from "../services/input-resolver-service";
+import { JqExecutionService } from "../services/jq-execution-service";
 import { QueryParserService } from "../services/query-parser-service";
 import { buildScopes } from "./rows";
 import { position, type Report, type Span, trace } from "./trace";
+import { connect, type Runner } from "./workbench";
 
 function source(
   document: vscode.TextDocument,
@@ -38,22 +40,40 @@ function source(
   };
 }
 
-function html(view: vscode.Webview, root: vscode.Uri) {
+export function html(view: vscode.Webview, root: vscode.Uri, linked = false) {
   const nonce = randomBytes(16).toString("hex");
   const style = view.asWebviewUri(vscode.Uri.joinPath(root, "panel.css"));
   const script = view.asWebviewUri(vscode.Uri.joinPath(root, "panel.js"));
   return `<!doctype html><html lang="en"><head><meta charset="UTF-8">
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${view.cspSource}; script-src 'nonce-${nonce}'">
  <link rel="stylesheet" href="${style}"></head><body>
+ <div id="work" data-linked="${linked}">
  <section>
-  <div class="bar"><h2><b>ƒ</b> jq filter</h2></div>
-  <pre id="filter"></pre>
+  <div class="bar"><h2><b>ƒ</b> jq filter</h2>
+  <button id="edit" title="Edit the highlighted step in a draft" hidden>Edit</button>
+  <button id="run" title="Run with jq">Run jq</button>
+  <button id="trace" title="Trace with jqtrace (Ctrl or Cmd + Enter)">Trace ▶</button></div>
+  <pre id="filter" hidden></pre>
+  <textarea id="query" aria-label="jq filter" spellcheck="false" rows="2" placeholder=".users[] | .name">.</textarea>
+  <div id="suggest" hidden></div>
  </section>
  <section>
   <div class="bar"><h2><b>{ }</b> JSON input</h2>
-  <button id="toggle" aria-expanded="false" aria-controls="json">Show JSON</button></div>
-  <pre id="json" hidden></pre>
+  <button id="sample">Example</button><button id="pick">Open file…</button>
+  <button id="toggle" aria-expanded="true" aria-controls="json">Collapse</button></div>
+  <div id="sources"></div>
+  <div id="json">
+    <textarea id="data" aria-label="JSON input" rows="6" spellcheck="false" placeholder="Paste JSON here"></textarea>
+    <div class="bar"><button id="format">Format</button>
+    <button id="reload" hidden>Reload</button>
+    <label><input id="lines" type="checkbox"> JSON Lines</label></div>
+  </div>
+  <div id="sourceInfo"></div>
  </section>
+ </div>
+ <div role="status" id="status"></div>
+ <section id="native" hidden><div class="bar"><h2>jq output</h2><button id="copy">Copy</button></div><pre id="stdout"></pre></section>
+ <div id="replay" hidden>
  <section>
   <nav class="bar" aria-label="Pipeline navigation"><h2><b>⑂</b> Pipeline</h2>
    <span id="step" aria-live="polite"></span>
@@ -80,12 +100,15 @@ function html(view: vscode.Webview, root: vscode.Uri) {
   <div class="bar"><h2><b>↳</b> <span id="outputTitle">Final output</span></h2><span id="total"></span></div>
   <div id="results"></div>
  </section>
- <footer>jqtrace · jaq / WebAssembly</footer>
+ <footer>jqtrace · jaq / WebAssembly</footer></div>
  <script nonce="${nonce}" src="${script}"></script></body></html>`;
 }
 
 function show(
   root: vscode.Uri,
+  context: vscode.ExtensionContext,
+  jq: Runner,
+  detach: () => void,
   editor: vscode.TextEditor,
   line: number,
   query: ReturnType<typeof source>,
@@ -99,8 +122,13 @@ function show(
     "jqpg.trace",
     "jqtrace",
     vscode.ViewColumn.Beside,
-    { enableScripts: true, localResourceRoots: [root] }
+    {
+      enableScripts: true,
+      retainContextWhenHidden: true,
+      localResourceRoots: [root],
+    }
   );
+  const connection = connect(panel.webview, context.extensionPath, jq);
   const highlight = vscode.window.createTextEditorDecorationType({
     backgroundColor: new vscode.ThemeColor(
       "editor.findMatchHighlightBackground"
@@ -135,13 +163,24 @@ function show(
       panel.dispose();
     }
   });
-  panel.onDidDispose(() => {
+  const unlink = () => {
     changed.dispose();
     closed.dispose();
     highlight.dispose();
     warnings.dispose();
+  };
+  panel.onDidDispose(() => {
+    connection.dispose();
+    unlink();
   });
-  panel.webview.onDidReceiveMessage(async (message) => {
+  const listener = panel.webview.onDidReceiveMessage(async (message) => {
+    if (message?.action === "detach") {
+      listener.dispose();
+      unlink();
+      detach();
+      panel.title = "jqtrace · Draft";
+      return;
+    }
     if (document.version !== version || document.isClosed) {
       return;
     }
@@ -194,13 +233,14 @@ function show(
       });
     }
   });
-  panel.webview.html = html(panel.webview, root);
+  panel.webview.html = html(panel.webview, root, true);
   return panel;
 }
 
 export const debugQuery = Effect.gen(function* () {
   const context = yield* VsCodeContext;
   const parser = yield* QueryParserService;
+  const jq = yield* JqExecutionService;
   const root = vscode.Uri.joinPath(
     context.extensionUri,
     "resources",
@@ -267,7 +307,23 @@ export const debugQuery = Effect.gen(function* () {
           return;
         }
         current?.dispose();
-        current = show(root, editor, queryLine, query, input, report, resume);
+        const panel = show(
+          root,
+          context,
+          jq,
+          () => {
+            if (current === panel) {
+              current = undefined;
+            }
+          },
+          editor,
+          queryLine,
+          query,
+          input,
+          report,
+          resume
+        );
+        current = panel;
       } catch (error) {
         if (run === generation) {
           vscode.window.showErrorMessage(

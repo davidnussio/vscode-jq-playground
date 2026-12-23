@@ -54,7 +54,11 @@ export const whatsNew = Effect.gen(function* () {
       "What's New · jq Playground",
       vscode.ViewColumn.Active,
       {
-        enableCommandUris: ["jqpg.tryDebugger", "jqpg.tryNested"],
+        enableCommandUris: [
+          "jqpg.openPlaygroundPanel",
+          "jqpg.tryDebugger",
+          "jqpg.tryNested",
+        ],
         localResourceRoots: [root],
       }
     );

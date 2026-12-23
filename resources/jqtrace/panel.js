@@ -70,18 +70,12 @@ function fragment(start, end) {
 function highlight({ start, end }) {
   const active = node("mark", fragment(start, end));
   const area = el("filter");
+  area.hidden = false;
+  el("edit").hidden = false;
+  el("query").hidden = true;
   area.replaceChildren(fragment(0, start), active, fragment(end));
   area.scrollTop = active.offsetTop - 16;
 }
-el("toggle").onclick = () => {
-  const area = el("json");
-  area.hidden = !area.hidden;
-  if (!(area.hidden || area.textContent)) {
-    area.textContent = original;
-  }
-  el("toggle").textContent = area.hidden ? "Show JSON" : "Collapse";
-  el("toggle").setAttribute("aria-expanded", String(!area.hidden));
-};
 el("clear").onclick = () => {
   path = [];
   navigate(stage);
@@ -217,6 +211,7 @@ function choose(index) {
   renderPath();
   renderPage();
   inspect();
+  el("trail").scrollIntoView({ block: "nearest" });
   el("records")
     .querySelector('[aria-current="true"]')
     .focus({ preventScroll: true });
@@ -260,9 +255,17 @@ function warning() {
       const change = `${fragment(start, end)} → ${replacement}`;
       text.append(node("div", change));
       const fix = node("button", "Apply fix ↗");
-      fix.title = `${change} and rerun`;
-      fix.onclick = () =>
-        host.postMessage({ action: "fix", scope: report.id, stage });
+      fix.title = linked
+        ? `${change} in the notebook and rerun`
+        : `${change} in this draft and rerun`;
+      fix.onclick = () => {
+        if (linked) {
+          host.postMessage({ action: "fix", scope: report.id, stage });
+        } else {
+          el("query").value = fragment(0, start) + replacement + fragment(end);
+          execute("trace", { scope: report.id, stage });
+        }
+      };
       box.append(fix);
     }
     area.append(box);
@@ -326,6 +329,14 @@ el("earlier").onclick = () =>
   choose(selected - (selected % pageSize) - pageSize);
 el("later").onclick = () => choose(selected - (selected % pageSize) + pageSize);
 window.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    execute("trace");
+    return;
+  }
+  if (el("replay").hidden || event.target.matches("textarea,input,select")) {
+    return;
+  }
   if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) {
     return;
   }
@@ -341,7 +352,309 @@ window.addEventListener("keydown", (event) => {
     navigate(stage + (event.key === "ArrowRight" ? 1 : -1));
   }
 });
+let linked = el("work").dataset.linked === "true";
+let busy = false;
+let words = [];
+let active = 0;
+const sources = new Map([
+  [0, { name: linked ? "Editor" : "Inline", text: "", lines: false }],
+]);
+function status(message, error = false) {
+  el("status").textContent = message;
+  el("status").classList.toggle("warn", error);
+}
+function setBusy(value) {
+  busy = value;
+  el("work").inert = value;
+  el("replay").inert = value;
+}
+function invalidate() {
+  if (linked) {
+    linked = false;
+    host.postMessage({ action: "detach" });
+  }
+  el("suggest").hidden = true;
+  el("replay").hidden = true;
+  el("native").hidden = true;
+  el("filter").hidden = true;
+  el("edit").hidden = true;
+  el("query").hidden = false;
+  status("");
+}
+function expand(open) {
+  el("json").hidden = !open;
+  el("toggle").textContent = open ? "Collapse" : "Show JSON";
+  el("toggle").setAttribute("aria-expanded", String(open));
+}
+el("toggle").onclick = () => expand(el("json").hidden);
+function sourceInfo() {
+  el("sample").hidden =
+    linked || active !== 0 || !["", "."].includes(el("query").value.trim());
+  const source = sources.get(active);
+  const note = [];
+  if (linked) {
+    note.push("Linked to editor · Editing here creates a draft.");
+  } else if (active > 0 || source.name === "Editor") {
+    if (source.label) {
+      note.push(source.label);
+    }
+    if (source.dirty) {
+      note.push("Unsaved editor");
+    }
+    note.push(
+      source.edited
+        ? "Draft · Original unchanged"
+        : "Snapshot · Original unchanged"
+    );
+  }
+  if (source.lines) {
+    note.push("Trace uses an array. Run jq reads each line.");
+  }
+  el("sourceInfo").textContent = note.join(" · ");
+}
+function switchTo(id) {
+  const source = sources.get(id);
+  active = id;
+  el("data").value = source.text;
+  el("lines").checked = source.lines;
+  el("reload").hidden = id <= 0;
+  el("format").disabled = source.lines;
+  el("sources").replaceChildren();
+  for (const [key, item] of sources) {
+    const chip = node("div", "");
+    const button = node("button", item.name);
+    button.title = item.label ?? "Paste or edit JSON";
+    button.setAttribute("aria-pressed", String(key === id));
+    button.onclick = () => {
+      if (key !== active) {
+        invalidate();
+        switchTo(key);
+      }
+      expand(true);
+    };
+    chip.append(button);
+    if (key !== 0) {
+      const close = node("button", "×");
+      close.setAttribute("aria-label", `Close ${item.name}`);
+      close.onclick = () => {
+        if (item.edited && !item.confirmClose) {
+          item.confirmClose = true;
+          status(`Close again to discard edits to ${item.name}.`);
+          return;
+        }
+        sources.delete(key);
+        host.postMessage({ action: "remove", id: key });
+        if (active === key) {
+          invalidate();
+        }
+        switchTo(active === key ? 0 : active);
+      };
+      chip.append(close);
+    }
+    el("sources").append(chip);
+  }
+  sourceInfo();
+}
+function editInput() {
+  invalidate();
+  const source = sources.get(active);
+  source.text = el("data").value;
+  source.lines = el("lines").checked;
+  source.edited = true;
+  source.confirmClose = false;
+  source.confirmReload = false;
+  el("format").disabled = source.lines;
+  sourceInfo();
+}
+el("data").oninput = editInput;
+el("lines").onchange = editInput;
+el("format").onclick = () => {
+  try {
+    const parsed = JSON.parse(el("data").value, (_key, value, context) => {
+      if (typeof value !== "number") {
+        return value;
+      }
+      if (context?.source && JSON.rawJSON) {
+        return JSON.rawJSON(context.source);
+      }
+      if (!Number.isSafeInteger(value)) {
+        throw new Error(
+          "Cannot safely format this number in this version of VS Code."
+        );
+      }
+      return value;
+    });
+    el("data").value = JSON.stringify(parsed, null, 2);
+    editInput();
+  } catch (error) {
+    status(error.message, true);
+  }
+};
+function requestFile(action) {
+  if (busy) {
+    return;
+  }
+  setBusy(true);
+  host.postMessage({ action, id: active });
+}
+el("sample").onclick = () => {
+  if (!sources.has(-1)) {
+    sources.set(-1, {
+      name: "Orders",
+      text: JSON.stringify(
+        {
+          orders: [
+            { id: "A101", paid: true, total: 24 },
+            { id: "B202", paid: false, total: 15 },
+            { id: "C303", paid: true, total: 48 },
+          ],
+        },
+        null,
+        2
+      ),
+      lines: false,
+    });
+  }
+  invalidate();
+  switchTo(-1);
+  el("query").value = ".orders | map(select(.paid) | .total)";
+  expand(false);
+  execute("trace");
+};
+el("pick").onclick = () => requestFile("pick");
+el("reload").onclick = () => requestFile("reload");
+function sizeFilter() {
+  const field = el("query");
+  field.rows = Math.min(10, Math.max(2, field.value.split("\n").length));
+}
+function editFilter() {
+  el("filter").hidden = true;
+  el("query").hidden = false;
+  el("edit").hidden = true;
+  const field = el("query");
+  const { start, end } = report.stages[stage];
+  // Spans count UTF-8 bytes. Textareas count UTF-16 units and normalize CRLF.
+  const offset = (bytes) => fragment(0, bytes).replaceAll("\r\n", "\n").length;
+  sizeFilter();
+  field.setSelectionRange(offset(start), offset(end));
+  field.focus();
+}
+el("edit").onclick = editFilter;
+el("filter").onclick = editFilter;
+const prefixPattern = /[a-zA-Z_]+$/u;
+el("query").oninput = () => {
+  sizeFilter();
+  invalidate();
+  sourceInfo();
+  const field = el("query");
+  const end = field.selectionStart;
+  const prefix = field.value.slice(0, end).match(prefixPattern)?.[0];
+  const list = el("suggest");
+  list.replaceChildren();
+  if (prefix && field.value[end - prefix.length - 1] !== ".") {
+    for (const word of words
+      .filter((w) => w.startsWith(prefix) && w !== prefix)
+      .slice(0, 5)) {
+      const choice = node("button", word);
+      choice.onclick = () => {
+        field.setRangeText(word, end - prefix.length, end, "end");
+        list.hidden = true;
+        field.focus();
+      };
+      list.append(choice);
+    }
+  }
+  list.hidden = !list.childElementCount;
+};
+el("query").onkeydown = (event) => {
+  if (event.key === "Escape") {
+    event.stopPropagation();
+    if (!el("replay").hidden) {
+      highlight(report.stages[stage]);
+      el("edit").focus();
+    }
+    el("suggest").hidden = true;
+  }
+};
+function execute(action, resume) {
+  sizeFilter();
+  if (busy) {
+    return;
+  }
+  invalidate();
+  sourceInfo();
+  el("suggest").hidden = true;
+  setBusy(true);
+  status(action === "trace" ? "Tracing…" : "Running jq…");
+  host.postMessage({
+    action,
+    filter: el("query").value,
+    input: el("data").value,
+    lines: el("lines").checked,
+    resume,
+  });
+}
+el("run").onclick = () => execute("run");
+el("trace").onclick = () => execute("trace");
+el("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(el("stdout").textContent);
+    status("Copied.");
+  } catch {
+    status("Select the output and copy it manually.", true);
+  }
+};
 window.addEventListener("message", ({ data }) => {
+  if (data.type === "keywords") {
+    words = data.words;
+    return;
+  }
+  setBusy(false);
+  status("");
+  if (data.type === "cancel") {
+    return;
+  }
+  if (data.type === "error") {
+    status(data.message, true);
+    return;
+  }
+  if (data.type === "file") {
+    const previous = sources.get(data.id);
+    if (
+      previous?.edited &&
+      previous.text !== data.text &&
+      !previous.confirmReload
+    ) {
+      previous.confirmReload = true;
+      status(
+        "Choose this file again to replace your draft with its latest contents."
+      );
+      return;
+    }
+    invalidate();
+    sources.set(data.id, data);
+    switchTo(data.id);
+    expand(true);
+    return;
+  }
+  if (data.type === "output") {
+    el("stdout").textContent = data.output;
+    el("native").hidden = false;
+    if (!data.output) {
+      status("jq produced no output.");
+    }
+    return;
+  }
+  if (!data.scopes) {
+    return;
+  }
+  if (linked) {
+    sources.get(0).text = data.input;
+    switchTo(0);
+    expand(false);
+  }
+  el("query").value = data.filter;
+  el("replay").hidden = false;
   scopes = data.scopes;
   original = data.input;
   filter = new TextEncoder().encode(data.filter);
@@ -352,4 +665,5 @@ window.addEventListener("message", ({ data }) => {
     resume?.stage
   );
 });
+switchTo(0);
 host.postMessage({ action: "ready" });

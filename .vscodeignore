@@ -40,3 +40,5 @@ RELEASING.md
 examples/playground.test.jqpg
 *.vsix
 repos/**
+
+docs/**

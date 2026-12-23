@@ -66,6 +66,8 @@ jq '.name'
 
 The result appears in the output panel. Use `Shift+Enter` to open it in a side editor instead.
 
+Messages from jq's `debug` go to a separate **jqpg debug** channel in the output panel.
+
 ---
 
 ## Data sources

@@ -61,6 +61,25 @@ describe.runIf(hasSystemJq)("JqExecutionService input handling", () => {
     expect(result._tag === "Success" && result.success).toBe("1\n2\n");
   });
 
+  test("returns the messages of debug apart from the result", async () => {
+    const output = await Effect.gen(function* () {
+      const jq = yield* JqExecutionService;
+      return yield* jq.run(
+        ["-c", ".[] | debug | .bar"],
+        '{"foo":{"bar":true,"baz":false}}',
+        { cwd: process.cwd() }
+      );
+    }).pipe(
+      Effect.provide(JqExecutionService.layer),
+      Effect.provide(SystemJqBinary),
+      Effect.runPromise
+    );
+    expect(output).toEqual({
+      stdout: "true\n",
+      stderr: '["DEBUG:",{"bar":true,"baz":false}]\n',
+    });
+  });
+
   test("keeps multi-byte characters intact in large outputs", async () => {
     const text = "è€😀".repeat(40_000);
     const result = await runJq(["-r", "."], JSON.stringify(text));

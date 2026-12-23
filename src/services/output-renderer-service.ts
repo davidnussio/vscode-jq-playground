@@ -19,6 +19,10 @@ export class OutputRendererService extends Context.Service<OutputRendererService
         createOutputChannel("jqpg", "json"),
         (ch) => Effect.sync(() => ch.dispose())
       );
+      const debugChannel = yield* Effect.acquireRelease(
+        createOutputChannel("jqpg debug", "json"),
+        (ch) => Effect.sync(() => ch.dispose())
+      );
 
       const render = Effect.fn("OutputRendererService.render")(function* (
         result: string,
@@ -77,7 +81,17 @@ export class OutputRendererService extends Context.Service<OutputRendererService
         }
       );
 
-      return { render, renderError };
+      // Not brought to the front, so that the result stays visible
+      const renderDebug = Effect.fn("OutputRendererService.renderDebug")(
+        function* (messages: string) {
+          yield* Effect.sync(() => {
+            debugChannel.clear();
+            debugChannel.append(messages);
+          });
+        }
+      );
+
+      return { render, renderError, renderDebug };
     }),
   }
 ) {

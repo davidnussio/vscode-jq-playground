@@ -6,6 +6,12 @@ import * as Layer from "effect/Layer";
 import { JqExecutionError } from "../domain/errors";
 import { JqBinaryService } from "./jq-binary-service";
 
+export interface JqOutput {
+  /** What jq wrote to stderr without failing, such as the output of `debug`. */
+  readonly stderr: string;
+  readonly stdout: string;
+}
+
 const spawnJq = (
   command: string,
   args: string[],
@@ -13,7 +19,7 @@ const spawnJq = (
   timeout: Duration.Duration
 ) =>
   Effect.fn("JqExecutionService.spawnJq")((input?: string) =>
-    Effect.callback<string, JqExecutionError>((resume, signal) => {
+    Effect.callback<JqOutput, JqExecutionError>((resume, signal) => {
       const result = { stdout: [] as string[], stderr: [] as string[] };
       options.stdio = [input ? "pipe" : "ignore", "pipe", "pipe"];
 
@@ -72,7 +78,12 @@ const spawnJq = (
       proc.on("close", (code) => {
         clearTimeout(commandTimeout);
         if (code === 0) {
-          resume(Effect.succeed(result.stdout.join("")));
+          resume(
+            Effect.succeed({
+              stdout: result.stdout.join(""),
+              stderr: result.stderr.join(""),
+            })
+          );
         } else {
           resume(
             Effect.fail(
@@ -94,7 +105,7 @@ export class JqExecutionService extends Context.Service<JqExecutionService>()(
     make: Effect.gen(function* () {
       const binary = yield* JqBinaryService;
 
-      const execute = Effect.fn("JqExecutionService.execute")(function* (
+      const run = Effect.fn("JqExecutionService.run")(function* (
         args: string[],
         input: string | undefined,
         options: { cwd: string; timeout?: Duration.Duration }
@@ -109,7 +120,10 @@ export class JqExecutionService extends Context.Service<JqExecutionService>()(
         )(input);
       });
 
-      return { execute };
+      const execute = (...params: Parameters<typeof run>) =>
+        run(...params).pipe(Effect.map(({ stdout }) => stdout));
+
+      return { run, execute };
     }),
   }
 ) {

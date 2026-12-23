@@ -83,7 +83,7 @@ export const executeJqCommand = (params: {
       "progressDelay",
       2
     );
-    const result = yield* withProgress(
+    const { stdout, stderr } = yield* withProgress(
       "Running jq query…",
       Effect.gen(function* () {
         // Resolve input data (with variables for shell command substitution)
@@ -96,7 +96,7 @@ export const executeJqCommand = (params: {
         );
 
         // Execute jq
-        return yield* jqExecution.execute(parsed.args, inputData, { cwd });
+        return yield* jqExecution.run(parsed.args, inputData, { cwd });
       }),
       Duration.seconds(progressDelay)
     ).pipe(
@@ -126,7 +126,8 @@ export const executeJqCommand = (params: {
     );
 
     // Render output
-    yield* renderer.render(result, parsed.outputTarget, cwd);
+    yield* renderer.renderDebug(stderr);
+    yield* renderer.render(stdout, parsed.outputTarget, cwd);
   });
 
 export const queryRunner = (openResult: "output" | "editor") =>

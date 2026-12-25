@@ -47,8 +47,8 @@ importers:
         specifier: ^7.1.2
         version: 7.1.2
       ultracite:
-        specifier: 8.4.1
-        version: 8.4.1(@biomejs/biome@2.6.11)
+        specifier: 8.4.2
+        version: 8.4.2(@biomejs/biome@2.6.11)
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
@@ -1084,8 +1084,8 @@ packages:
   magic-string@1.5.2:
     resolution: {integrity: sha512-2qRBu+k3e4ZLm5+37y3SCuyZTKnb0wu+yl31AHzCOS18Ys4KU4KRhcVb07LEGwiU7biGuHR1Bc6bWlovOUByaA==}
 
-  magicast@0.5.5:
-    resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
+  magicast@0.6.0:
+    resolution: {integrity: sha512-jykLBkw+79zeD5u2RZX4lNm8JYQ+yiNl9iHd4BYkFLwZp1LQWBebmi9ET4r+O5zxi5ryNorTIjDbLC0oyFw8EQ==}
 
   make-dir@4.0.0:
     resolution: {integrity: sha512-hXdUTZYIVOt1Ex//jAQi+wTZZpUpwBj/0QsOzqegb3rGMMeJiSEu5xLHnYfBrRV4RH2+OCSOO95Is/7x1WJ4bw==}
@@ -1309,6 +1309,10 @@ packages:
     resolution: {integrity: sha512-ZbmZM0JCihQN91dWnxoipT2KOEyHqEyfRXUyjuRhW8b/xnqPDoq4gWEVApTVa9db2wN8mmoikgFBbjh71+cGeQ==}
     engines: {node: '>=20'}
 
+  string-width@9.0.0:
+    resolution: {integrity: sha512-2MOboAIRIszVGZVPA2Zqwj0ujd0o+xAZ5y2ft4OcD4kuVQ4phZxq0Sv7YTY8yaDA2CSMXch1EWTkJw+tTJZTzA==}
+    engines: {node: '>=22'}
+
   string_decoder@1.1.1:
     resolution: {integrity: sha512-n/ShnvDi6FHbbVfviro+WojiFzv+s8MPMHBczVePfUpDJLwoLT0ht1l4YwBCbi8pJAveEEdnkHyPyTP/mzRfwg==}
 
@@ -1372,9 +1376,9 @@ packages:
   ufo@1.6.4:
     resolution: {integrity: sha512-JFNbkD1Svwe0KvGi8GOeLcP4kAWQ609twvCdcHxq1oSL8svv39ZuSvajcD8B+5D0eL4+s1Is2D/O6KN3qcTeRA==}
 
-  ultracite@8.4.1:
-    resolution: {integrity: sha512-WpW3pildf7zbAgfwqealzbqLDgzLL0ihspFHfecqThqv50iahMJnBEvQ1TTnb8n1HJ+Cl5Q7u6qHZP9fMHj9Rw==}
-    engines: {node: ^22.22.2 || >=24.15.0}
+  ultracite@8.4.2:
+    resolution: {integrity: sha512-U+5+QdENURpmp+CwNA9cojYDlIdQmnlVvU8wwCtcB1uhfglJ3aC09ohrw2aVd3RmHcm5ekp+vzfJkygOG70H/w==}
+    engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
       '@biomejs/biome': ^2.6.11
@@ -2316,7 +2320,7 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  magicast@0.5.5:
+  magicast@0.6.0:
     dependencies:
       '@babel/parser': 7.29.21
       '@babel/types': 7.29.20
@@ -2555,6 +2559,11 @@ snapshots:
       get-east-asian-width: 1.7.0
       strip-ansi: 7.2.0
 
+  string-width@9.0.0:
+    dependencies:
+      get-east-asian-width: 1.7.0
+      strip-ansi: 7.2.0
+
   string_decoder@1.1.1:
     dependencies:
       safe-buffer: 5.1.2
@@ -2628,7 +2637,7 @@ snapshots:
 
   ufo@1.6.4: {}
 
-  ultracite@8.4.1(@biomejs/biome@2.6.11):
+  ultracite@8.4.2(@biomejs/biome@2.6.11):
     dependencies:
       '@clack/prompts': 1.9.0
       cli-truncate: 6.2.1
@@ -2640,12 +2649,12 @@ snapshots:
       find-workspaces: 0.3.1
       jsonc-parser: 3.3.1
       log-update: 8.0.0
-      magicast: 0.5.5
+      magicast: 0.6.0
       npm-run-path: 6.0.0
       nypm: 0.6.12
       resolve.exports: 2.0.4
       semver: 7.8.6
-      string-width: 8.3.0
+      string-width: 9.0.0
       which-command: 0.1.0
       yaml: 2.9.1
       zod: 4.6.7
